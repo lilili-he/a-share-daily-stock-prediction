@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A股每日推断看板</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    body { margin: 0; background: #f6f7f9; color: #17202a; }
+    main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 56px; }
+    h1 { margin: 0 0 8px; font-size: clamp(30px, 5vw, 52px); }
+    .sub { color: #5b6774; line-height: 1.7; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-top: 24px; }
+    .card { background: white; border: 1px solid #dde3ea; border-radius: 18px; padding: 20px; box-shadow: 0 8px 28px rgba(20,35,55,.06); }
+    .rank { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #e8f1ff; color: #1557b0; font-size: 13px; }
+    .price { font-size: 30px; font-weight: 750; margin: 12px 0 2px; }
+    .stance { color: #8a4b00; font-weight: 650; }
+    h2 { margin: 10px 0 4px; } h3 { margin: 18px 0 6px; font-size: 15px; }
+    ul { margin: 6px 0; padding-left: 20px; line-height: 1.65; }
+    p { line-height: 1.7; }
+    .notice { margin-top: 24px; padding: 16px 18px; border-radius: 14px; background: #fff7e6; border: 1px solid #f0d49a; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #101418; color: #edf2f7; } .sub { color: #a8b3bf; }
+      .card { background: #171d24; border-color: #2a343f; }
+      .notice { background: #2b2110; border-color: #6b5220; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>A股每日推断看板</h1>
+  <p class="sub" id="meta">正在读取最新数据…</p>
+  <section class="grid" id="cards"></section>
+  <section class="notice" id="notice"></section>
+</main>
+<script>
+const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+fetch('../data/latest.json')
+  .then(r => { if (!r.ok) throw new Error('数据读取失败'); return r.json(); })
+  .then(data => {
+    document.querySelector('#meta').textContent =
+      `数据截至 ${data.as_of} · ${data.style} · 覆盖 ${data.coverage.ordinary_a_shares_seen} 只普通A股，${data.coverage.scored_after_filters} 只进入评分。${data.market.summary}`;
+    document.querySelector('#cards').innerHTML = data.candidates.map(c => `
+      <article class="card">
+        <span class="rank">#${c.rank} ${esc(c.board)}</span>
+        <h2>${esc(c.name)} <small>${esc(c.code)}</small></h2>
+        <div class="price">${Number(c.close).toFixed(2)} 元</div>
+        <div class="stance">${esc(c.stance)} · ${esc(c.horizon)}</div>
+        <h3>入选证据</h3><ul>${c.evidence.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        <h3>触发条件</h3><p>${esc(c.trigger)}</p>
+        <h3>失效条件</h3><p>${esc(c.invalidation)}</p>
+        <h3>主要风险</h3><ul>${c.risks.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      </article>`).join('');
+    document.querySelector('#notice').innerHTML =
+      `<strong>已知缺口：</strong><ul>${data.known_gaps.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>${esc(data.disclaimer)}</p>`;
+  })
+  .catch(error => { document.querySelector('#meta').textContent = error.message + '。请通过本地静态服务器打开。'; });
+</script>
+</body>
+</html>
